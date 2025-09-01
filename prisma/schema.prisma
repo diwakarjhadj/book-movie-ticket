@@ -1,0 +1,75 @@
+
+// Uses SQLite for quick local demo. Swap the provider/url for Postgres in production.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Movie {
+  id        Int       @id @default(autoincrement())
+  title     String
+  priceCents Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  shows     Show[]
+}
+
+model Theater {
+  id        Int       @id @default(autoincrement())
+  name      String
+  city      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  halls     Hall[]
+}
+
+model Hall {
+  id        Int       @id @default(autoincrement())
+  name      String
+  theater   Theater   @relation(fields: [theaterId], references: [id], onDelete: Cascade)
+  theaterId Int
+  // Layout is modeled as rows with a rowLabel and seatCount (>= 6)
+  rows      Row[]
+  shows     Show[]
+}
+
+model Row {
+  id        Int     @id @default(autoincrement())
+  rowLabel  String
+  seatCount Int
+  hall      Hall    @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  hallId    Int
+  @@unique([hallId, rowLabel])
+}
+
+model Show {
+  id        Int      @id @default(autoincrement())
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  movieId   Int
+  hall      Hall     @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  hallId    Int
+  startsAt  DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bookings  Booking[]
+
+  @@index([movieId, startsAt])
+  @@index([hallId, startsAt])
+}
+
+model Booking {
+  id         Int      @id @default(autoincrement())
+  show       Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+  showId     Int
+  rowLabel   String
+  seatNumber Int
+  amountCents Int
+  createdAt  DateTime @default(now())
+
+  // Prevent double booking of the same physical seat in a show
+  @@unique([showId, rowLabel, seatNumber])
+}
